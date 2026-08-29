@@ -1,68 +1,4 @@
--- Data Cleaning --
-
-Select *
-from layoffs;
-
--- remove duplicates
--- standardize the data
--- null values or blank values
--- remove any columns OR ROWS
-
-
-
-
-CREATE TABLE LAYOFFS_STAGING
-LIKE layoffs;
-
-Select *
-from LAYOFFS_STAGING;
-
-INSERT LAYOFFS_STAGING
-SELECT *
-FROM layoffs;
-
-
-
-SELECT *,
-ROW_NUMBER() OVER(
-    PARTITION BY company, location, industry, total_laid_off, percentage_laid_off, `date`, stage, country, funds_raised_millions
-) AS row_num
-FROM layoffs_staging;
-
-
-WITH duplicate_cte as 
-(SELECT *,
-ROW_NUMBER() OVER(
-    PARTITION BY company, location, industry, total_laid_off, percentage_laid_off, `date`, stage, country, funds_raised_millions
-) AS row_num
-FROM layoffs_staging
-)
-select *
-from duplicate_cte;
-
-
-
-
-SELECT *
-FROM layoffs_staging
-WHERE company = 'casper';
-
-
-
-delete
-from duplicate_cte
-WHERE ROW_NUM >1;
-
-
-
-
-
-
-
-
-
-
-CREATE TABLE `layoffs_staging2` (
+CREATE TABLE `layoffs_staging` (
   `company` text,
   `location` text,
   `industry` text,
@@ -71,113 +7,55 @@ CREATE TABLE `layoffs_staging2` (
   `stage` text,
   `country` text,
   `funds_raised_millions` int DEFAULT NULL,
-  `date` date DEFAULT NULL,
-  `ROW_NUM`	 INT
+  `date` text DEFAULT NULL,
+  `row_num` INT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-
-
-
-INSERT INTO Layoffs_staging2
+INSERT INTO layoffs_staging
 SELECT *,
-ROW_NUMBER() OVER(
-    PARTITION BY company, location, industry, total_laid_off, percentage_laid_off, `date`, stage, country, funds_raised_millions
-) AS row_num
-FROM layoffs_staging;
+       ROW_NUMBER() OVER (
+           PARTITION BY company, location, industry, total_laid_off, percentage_laid_off, `date`, stage, country, funds_raised_millions
+       ) AS row_num
+FROM layoffs;
 
 DELETE 
-FROM layoffs_staging2
-WHERE ROW_NUM  >1;
+FROM layoffs_staging
+WHERE row_num > 1;
 
-SELECT * 
-FROM layoffs_staging2;
+UPDATE layoffs_staging
+SET company = TRIM(company);
 
--- LAST PAUSE IN THE VIDEO ON "STANDARDIZATION DATA" 17:49 TIME--
+UPDATE layoffs_staging
+SET industry = 'Crypto'
+WHERE industry LIKE 'Crypto%';
 
-update layoffs_staging2
-set company = trim(company);
+UPDATE layoffs_staging
+SET country = 'United States'
+WHERE country LIKE 'United States%';
 
-select company
-from layoffs_staging2;
+UPDATE layoffs_staging
+SET `date` = STR_TO_DATE(`date`, '%d-%m-%Y')
+WHERE `date` IS NOT NULL AND `date` != '';
 
-select *
-from layoffs_staging2
-where industry like 'crypto%';
-
-UPDATE  layoffs_staging2
-SET  INDUSTRY = 'Crypto'
-WHERE  INDUSTRY LIKE 'crypto%';
-
-
-SELECT distinct INDUSTRY
-FROM layoffs_staging2;
-
-SELECT distinct COUNTRY
-FROM layoffs_staging2
-ORDER BY 1;
-
-UPDATE layoffs_staging2
-SET COUNTRY ='USA'
-WHERE COUNTRY LIKE 'UNITED%STATES%';
-
-
-
-
-ALTER TABLE layoffs_staging2
+ALTER TABLE layoffs_staging
 MODIFY COLUMN `date` DATE;
 
-UPDATE layoffs_staging2
-SET `date` = STR_TO_DATE(`date`, '%d-%m-%Y');
-
-select *
-from layoffs_staging2;
-
-ALTER TABLE layoffs_staging2
-DROP COLUMN ROW_NUM;
-
-
-
-
-
--- nulls  33:00--
-
-
-SELECT industry, LENGTH(industry), HEX(industry)
-FROM layoffs_staging2
-WHERE industry IS NULL 
-   OR industry = '' 
-   OR TRIM(industry) = '';
-   
-   
-   
-UPDATE layoffs_staging2
+UPDATE layoffs_staging
 SET industry = NULL
-WHERE industry IS NOT NULL 
-  AND (TRIM(industry) = '' OR LENGTH(TRIM(industry)) = 0);
-  
-  select *
-  from layoffs_staging2  T1
-  join layoffs_staging2  T2
-		on t1.company = t2.company
-        and t1.location = t2.location
-where t1.industry is null
-and t2.industry is not null;
+WHERE TRIM(industry) = '';
 
+UPDATE layoffs_staging t1
+JOIN layoffs_staging t2 
+    ON t1.company = t2.company 
+   AND t1.location = t2.location
+SET t1.industry = t2.industry
+WHERE t1.industry IS NULL 
+  AND t2.industry IS NOT NULL;
 
-UPDATE layoffs_staging2  T1
- join layoffs_staging2  T2
-		on t1.company = t2.company
-        and t1.location = t2.location
-        SET T1.INDUSTRY = T2.INDUSTRY
-        WHERE T1.INDUSTRY IS NULL
-        AND T2.INDUSTRY IS NOT NULL;
-SELECT  *
-FROM layoffs_staging2
-WHERE INDUSTRY = 'Digital gaming';
+DELETE 
+FROM layoffs_staging
+WHERE total_laid_off IS NULL 
+  AND percentage_laid_off IS NULL;
 
-
-SELECT *
-
-FROM layoffs_staging2
-WHERE total_laid_off IS NULL
-AND percentage_laid_off IS NULL ;
+ALTER TABLE layoffs_staging
+DROP COLUMN row_num;
